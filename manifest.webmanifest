@@ -1,0 +1,27 @@
+{
+  "name": "초코 도트 엔진",
+  "short_name": "초코도트",
+  "description": "240×160 픽셀 캔버스 엔진 PXS와 샘플 게임 《초코의 밤 골목 붕어빵 배달》",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0b1021",
+  "background_color": "#0b1021",
+  "categories": ["games"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

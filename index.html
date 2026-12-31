@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1021">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="초코도트">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>초코 도트 엔진</title>
+<!--
+  글꼴: Galmuri11 / Galmuri11 Bold — © 2019–2025 Lee Minseo (quiple), SIL Open Font License 1.1
+  (https://github.com/quiple/galmuri) — 같은 글꼴의 TTF를 이 페이지용 WOFF로 줄여 assets/ 에 동봉했어요.
+  라이선스 전문은 원본 저장소의 dist/LICENSE.txt 를 따릅니다.
+-->
+<style>
+/*
+  Three things this page could be:
+  1. A warm bungeoppang stall window on a snowy street (paper lantern, golden light)
+  2. A worn cherry-free handheld cartridge console (plastic shell, printed labels)
+  3. A midnight navy alley diorama glowing behind glass, with a tiny handheld deck under it
+
+  Chosen: #3 — a 240×160 pixel window into a snowy night alley, sitting on a dark indigo
+  handheld deck. Ground color: deep night indigo (#070a1a), warm amber (#ffcf7a) for lights
+  and pink (#ff9ec4) for Choco. Everything on it is pixel type (Galmuri11) + chunky
+  pixel-bordered panels; the phone screen is the alley window, the thumbs rest on the deck.
+*/
+@font-face{font-family:"Galmuri11 Local";src:url("assets/Galmuri11.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Galmuri11 Local";src:url("assets/Galmuri11-Bold.woff") format("woff");font-weight:700;font-style:normal;font-display:swap}
+
+:root{
+  --px:"Galmuri11 Local","Galmuri11",ui-monospace,"Courier New",monospace;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+  --ink:#f6efd9;
+  --amber:#ffcf7a;
+  --amber2:#ffb45e;
+  --pink:#ff9ec4;
+  --pink2:#ffd0e2;
+  --mute:#9aa8d6;
+  --deep:#070a1a;
+  --line:#2b3764;
+  --btn:#161e42;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:radial-gradient(130% 70% at 50% 0%,#111a40 0%,#070a1a 62%);
+  color:var(--ink);
+  font-family:var(--px);
+  overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+  touch-action:manipulation;
+}
+[hidden]{display:none !important}
+#app{height:100%;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ---------- top bar ---------- */
+.appbar{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 12px 4px;
+}
+.brand{display:flex;align-items:center;gap:7px;min-width:0}
+.brand-dot{flex:none;width:8px;height:8px;background:var(--pink);box-shadow:0 0 0 2px #3b1230,0 0 8px rgba(255,158,196,.6)}
+.brand-name{font-size:15px;font-weight:700;color:var(--amber);letter-spacing:.5px;white-space:nowrap}
+.brand-sub{font-size:10px;color:var(--mute);white-space:nowrap}
+.tools{display:flex;gap:6px;flex:none}
+.tool{
+  min-height:40px;padding:0 9px;border-radius:10px;border:2px solid var(--line);
+  background:var(--btn);color:#dbe4ff;font-family:var(--px);font-size:11px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;
+  touch-action:manipulation;white-space:nowrap;
+}
+.tool:active,.tool.pressed{transform:translateY(2px);background:#0d1330}
+.tool:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.tool.off{color:#7f8ab0;border-color:#232c50}
+@media (max-width:430px){.brand-sub{display:none}}
+
+/* ---------- stage ---------- */
+.stage{
+  flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;
+  padding:6px 10px calc(12px + env(safe-area-inset-bottom,0px));gap:10px;
+}
+.console{width:100%;max-width:min(720px,calc((100dvh - 300px) * 1.5 + 40px));flex:none}
+.bezel{
+  background:#0c1128;border:2px solid #2b3764;border-radius:14px;padding:5px;
+  box-shadow:0 0 0 2px #060916,0 10px 24px rgba(0,0,0,.45),inset 0 0 0 1px #1a2350;
+}
+.screen-wrap{
+  position:relative;width:100%;aspect-ratio:3/2;border-radius:8px;overflow:hidden;
+  background:#0b1026;box-shadow:inset 0 0 0 2px #05070f;
+}
+canvas#px{
+  display:block;width:100%;height:100%;
+  image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;
+  touch-action:none;
+}
+.screen-ledge{display:flex;align-items:center;gap:7px;padding:5px 6px 0}
+.led{flex:none;width:7px;height:7px;border-radius:50%;background:#ff8fb3;box-shadow:0 0 7px #ff8fb3}
+.ledge-text{font-size:10px;color:var(--mute);letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- overlays inside the screen ---------- */
+.overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;
+  background:radial-gradient(90% 90% at 50% 45%,rgba(6,9,24,.42),rgba(4,6,18,.82));
+}
+#ovTitle{
+  align-items:flex-end;padding-bottom:6px;
+  background:linear-gradient(180deg,rgba(4,6,18,0) 0%,rgba(4,6,18,.16) 38%,rgba(4,6,18,.74) 100%);
+}
+.panel{
+  width:min(100%,300px);
+  background:rgba(10,15,38,.94);border:2px solid var(--amber);
+  box-shadow:0 0 0 2px #070b1c,0 0 0 4px #7a4a22,0 8px 0 rgba(0,0,0,.35);
+  border-radius:3px;padding:9px 12px 11px;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+}
+.ov-tag{font-size:10px;color:var(--mute);letter-spacing:.8px}
+.ov-h1{font-size:16px;font-weight:700;color:var(--amber);line-height:1.15;letter-spacing:1px}
+.ov-h2{font-size:24px;font-weight:700;color:var(--pink);line-height:1.1;letter-spacing:1px;text-shadow:2px 2px 0 #4a1236}
+.ov-h2.small{font-size:19px}
+.ov-best{font-size:11px;color:#cfd8fb;line-height:1.4}
+.ov-best b{color:var(--amber)}
+.ov-sub{font-size:11px;color:#cfd8fb;line-height:1.4}
+.ov-stats{font-size:22px;font-weight:700;color:var(--amber);line-height:1.15;text-shadow:2px 2px 0 #4a2a10}
+.ov-hint{font-size:10px;color:var(--mute);line-height:1.55}
+.ov-hint b{color:#c9d4fb;font-weight:400}
+.btn-row{display:flex;gap:8px;margin-top:4px;align-items:center;justify-content:center}
+.btn-main{
+  min-height:46px;padding:0 24px;margin-top:3px;border-radius:10px;border:2px solid #ffd6e4;
+  background:linear-gradient(#ffb1cb,#ff86ae);color:#3a1030;font-family:var(--px);
+  font-size:17px;font-weight:700;letter-spacing:1px;box-shadow:0 4px 0 #8c2f5a;
+  cursor:pointer;touch-action:manipulation;
+}
+.btn-row .btn-main{margin-top:0}
+.btn-main:active{transform:translateY(3px);box-shadow:0 1px 0 #8c2f5a}
+.btn-main:focus-visible,.btn-ghost:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.btn-ghost{
+  min-height:44px;padding:0 13px;border-radius:10px;border:2px solid var(--line);
+  background:#131a38;color:#dbe4ff;font-family:var(--px);font-size:11px;cursor:pointer;touch-action:manipulation;
+}
+.btn-ghost:active{transform:translateY(2px)}
+
+/* ---------- handheld deck ---------- */
+.deck{
+  width:100%;max-width:720px;margin-top:auto;flex:none;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 14px;border-radius:20px;
+  background:linear-gradient(#1b2350,#111737);border:2px solid #2f3c74;
+  box-shadow:0 5px 0 #050813,inset 0 1px 0 rgba(255,255,255,.06);
+}
+.pad{
+  position:relative;flex:none;width:128px;height:128px;border-radius:50%;
+  background:radial-gradient(circle at 50% 42%,#18214c,#0c1230 78%);
+  border:2px solid #2b3764;touch-action:none;cursor:grab;
+  box-shadow:inset 0 0 0 3px #0a0f27;
+}
+.pad.drag{cursor:grabbing}
+.pad::before,.pad::after{content:"";position:absolute;background:#232e63;border:2px solid #33417e;border-radius:9px}
+.pad::before{left:41px;top:9px;width:42px;height:104px}
+.pad::after{top:41px;left:9px;width:104px;height:42px}
+.pad .core{
+  position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;
+  background:#0f1636;border:2px solid #2b3764;z-index:4;
+}
+.arm{position:absolute;z-index:5;width:42px;height:42px;pointer-events:none;color:#8296d4;display:flex;align-items:center;justify-content:center}
+.arm::before{content:"";display:block}
+.arm.up{left:41px;top:6px}
+.arm.down{left:41px;bottom:6px}
+.arm.left{left:6px;top:41px}
+.arm.right{right:6px;top:41px}
+.arm.up::before{border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:8px solid currentColor}
+.arm.down::before{border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid currentColor}
+.arm.left::before{border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:8px solid currentColor}
+.arm.right::before{border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:8px solid currentColor}
+.arm.on{color:#ffcf7a;filter:drop-shadow(0 0 4px rgba(255,207,122,.8))}
+.deck-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.35;color:#c9d4fb}
+.deck-line{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline}
+.deck-line span{word-break:keep-all}
+.deck-line b{color:var(--amber);font-weight:700;flex:none}
+.deck-line .dim{color:var(--mute)}
+
+/* cartridge label card that fills the tall-phone space between screen and deck */
+.note{
+  width:100%;max-width:720px;margin-top:auto;
+  background:rgba(13,19,48,.74);border:2px solid #1f2a58;border-radius:14px;
+  padding:7px 14px;display:flex;flex-direction:column;gap:3px;
+  font-size:11px;line-height:1.45;color:#aab6e2;
+}
+.note-title{color:var(--amber);font-weight:700;letter-spacing:.3px}
+.note-line.dim span{color:#ffd0e2}
+.note-line{word-break:keep-all}
+@media (max-height:700px){.note{display:none}}
+@media (min-width:620px){
+  .note{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:8px 14px}
+  .note-line{white-space:nowrap}
+}
+.abtn{
+  flex:none;width:80px;height:80px;border-radius:50%;border:3px solid #ffd6e4;
+  background:radial-gradient(circle at 35% 30%,#ffc2d8,#ff86ae 55%,#e35c8c);
+  color:#3a1030;font-family:var(--px);
+  box-shadow:0 5px 0 #8c2f5a,0 8px 14px rgba(0,0,0,.4);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  cursor:pointer;touch-action:manipulation;
+}
+.abtn-main{font-size:22px;font-weight:700;line-height:1}
+.abtn-sub{font-size:10px;font-weight:700;opacity:.72;line-height:1}
+.abtn:active,.abtn.down{transform:translateY(4px);box-shadow:0 1px 0 #8c2f5a}
+.abtn:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+
+/* ---------- engine info sheet ---------- */
+.modal{
+  position:fixed;inset:0;z-index:50;background:rgba(4,6,16,.8);
+  display:flex;align-items:center;justify-content:center;padding:14px;
+}
+.sheet{
+  width:min(100%,560px);max-height:88dvh;overflow:auto;-webkit-overflow-scrolling:touch;
+  background:#0d1330;border:2px solid var(--amber);border-radius:4px;
+  box-shadow:0 0 0 2px #070b1c,0 0 0 4px #7a4a22,0 14px 40px rgba(0,0,0,.6);
+  padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));font-family:var(--px);
+}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.sheet-head h2{font-size:15px;color:var(--amber);font-weight:700;letter-spacing:.5px}
+.sheet-lead{font-family:var(--sans);font-size:13px;line-height:1.6;color:#cfd8fb;margin-bottom:10px}
+.sheet-lead b{color:var(--amber)}
+.code{
+  font-family:"JetBrains Mono",ui-monospace,"Courier New",monospace;font-size:12px;line-height:1.55;
+  color:#d8e3ff;background:#070b1e;border:1px solid #253063;border-radius:6px;
+  padding:10px;overflow-x:auto;white-space:pre;margin-bottom:10px;
+}
+.code .c{color:#7f8fc4}
+.code .s{color:#ffcf7a}
+.code .k{color:#ff9ec4}
+.code .n{color:#8ee6c8}
+.sheet-list{list-style:none;display:flex;flex-direction:column;gap:5px;font-size:11px;color:#cfd8fb;line-height:1.5}
+.sheet-list code{color:#ffe2a8;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px}
+.sheet-foot{margin-top:10px;font-size:11px;color:var(--mute);line-height:1.55}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="appbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-name">초코 도트 엔진</span>
+      <span class="brand-sub">PXS · 240×160</span>
+    </div>
+    <div class="tools">
+      <button class="tool" id="btnInfo" type="button">? 엔진 구조</button>
+      <button class="tool" id="btnSound" type="button" aria-pressed="true">소리 켬</button>
+      <button class="tool" id="btnRestart" type="button" aria-label="게임 다시 시작">다시</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="console" aria-label="게임 화면">
+      <div class="bezel">
+        <div class="screen-wrap" id="screenWrap">
+          <canvas id="px" width="240" height="160" aria-label="초코의 밤 골목 붕어빵 배달 게임 화면"></canvas>
+
+          <div class="overlay" id="ovTitle">
+            <div class="panel">
+              <div class="ov-tag">PXS 샘플 게임</div>
+              <h1 class="ov-h1">초코의 밤 골목</h1>
+              <div class="ov-h2">붕어빵 배달</div>
+              <div class="ov-best" id="titleBest">아직 기록이 없어요 · 첫 배달에 도전!</div>
+              <button class="btn-main" id="btnStart" type="button">시작하기</button>
+              <div class="ov-hint"><b>패드·방향키</b> 이동 · <b>A·Space</b> 빵 주기<br>화덕 곁에 서면 봉투가 따뜻해져요</div>
+            </div>
+          </div>
+
+          <div class="overlay" id="ovClear" hidden>
+            <div class="panel">
+              <div class="ov-h2 small">배달 완료!</div>
+              <div class="ov-sub">5채 모두 따뜻하게 도착했어요</div>
+              <div class="ov-stats" id="clrTime">0.00초</div>
+              <div class="ov-best" id="clrBest">최고 기록</div>
+              <div class="ov-sub" id="clrTemp">봉투 온도 100%</div>
+              <div class="btn-row">
+                <button class="btn-main" id="btnAgain" type="button">한 번 더</button>
+                <button class="btn-ghost" id="btnInfoClear" type="button">엔진 구조</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay" id="ovOver" hidden>
+            <div class="panel">
+              <div class="ov-h2 small">붕어빵이 식었어요...</div>
+              <div class="ov-sub" id="ovrStats">배달 0/5 · 0.0초</div>
+              <div class="ov-hint">화덕 곁에 서면 봉투가 금세 따뜻해져요<br>다음 집에는 붕어빵 표시가 떠 있어요</div>
+              <div class="btn-row">
+                <button class="btn-main" id="btnRetry" type="button">다시 하기</button>
+                <button class="btn-ghost" id="btnInfoOver" type="button">엔진 구조</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="screen-ledge">
+        <span class="led" aria-hidden="true"></span>
+        <span class="ledge-text">PXS · 240×160 · 코드로 그린 픽셀 · Galmuri11</span>
+      </div>
+    </section>
+
+    <div class="note" id="noteCard">
+      <div class="note-title">《초코의 밤 골목 붕어빵 배달》</div>
+      <div class="note-line">붕어빵 표시가 뜬 집을 차례로 찾아 5채에 배달 · 화덕 곁에서 봉투 온도 충전</div>
+      <div class="note-line dim">최고 기록 <span id="noteBest">아직 없음</span></div>
+    </div>
+
+    <section class="deck" aria-label="조작">
+      <div class="pad" id="pad" role="application" aria-label="방향 패드">
+        <span class="arm up" id="armUp" aria-hidden="true"></span>
+        <span class="arm down" id="armDown" aria-hidden="true"></span>
+        <span class="arm left" id="armLeft" aria-hidden="true"></span>
+        <span class="arm right" id="armRight" aria-hidden="true"></span>
+        <span class="core" aria-hidden="true"></span>
+      </div>
+      <div class="deck-mid">
+        <div class="deck-line"><b>이동</b><span>패드·방향키·WASD</span></div>
+        <div class="deck-line"><b>빵 주기</b><span>A·Space</span></div>
+        <div class="deck-line"><span class="dim">화덕에서 따뜻하게</span></div>
+      </div>
+      <button class="abtn" id="btnAct" type="button" aria-label="빵 주기">
+        <span class="abtn-main">빵</span>
+        <span class="abtn-sub">A</span>
+      </button>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="infoModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="sheet-head">
+      <h2 id="infoTitle">PXS · 초코 도트 엔진</h2>
+      <button class="tool" id="btnInfoClose" type="button">닫기</button>
+    </div>
+    <p class="sheet-lead">
+      240×160 가상 화면에 코드로 그린 스프라이트와 <b>Galmuri11</b> 픽셀 글씨를 찍는 작은 캔버스 엔진이에요.
+      그림·사운드 파일 없이 한 페이지에서 돌아가고, 아래 API만 알면 다른 미니 게임도 바로 만들 수 있어요.
+    </p>
+<pre class="code"><span class="c">// 1) 글자 격자 → 스프라이트 ('.' = 투명)</span>
+<span class="k">const</span> heart = PXS.<span class="n">art</span>([
+  <span class="s">".r.r."</span>,
+  <span class="s">"rlrrr"</span>,
+  <span class="s">".rrr."</span>,
+  <span class="s">"..r.."</span>
+], { r: <span class="s">"#ff6f9c"</span>, l: <span class="s">"#ffd3e3"</span> });
+
+<span class="c">// 2) 픽셀 글씨 찍고, 루프 돌리기</span>
+PXS.<span class="n">loop</span>((dt) =&gt; {
+  PXS.<span class="n">clear</span>(<span class="s">"#0b1026"</span>);
+  PXS.<span class="n">sprite</span>(heart, x, y);
+  PXS.<span class="n">text</span>(<span class="s">"배달 0/5"</span>, <span class="s">6</span>, <span class="s">3</span>, { color: <span class="s">"#ffe9b0"</span>, size: <span class="s">11</span> });
+  x += PXS.<span class="n">input</span>.<span class="n">vec</span>().x * <span class="s">48</span> * dt;
+});</pre>
+    <ul class="sheet-list">
+      <li><code>PXS.art(grid, palette)</code> 글자 격자를 픽셀 스프라이트 캔버스로</li>
+      <li><code>PXS.sprite(s, x, y, flip?)</code> · <code>PXS.rect(x, y, w, h, color)</code> · <code>PXS.clear(color)</code> 화면에 그리기</li>
+      <li><code>PXS.text(str, x, y, {color, size, align})</code> · <code>PXS.textW(str, size)</code> 픽셀 글씨</li>
+      <li><code>PXS.sfx.deliver() · step() · hum(0~1) · breath() · crackle() · win() · lose() · ui() · toggle()</code> 내장 칩튠 효과음</li>
+      <li><code>PXS.input.vec()</code> · <code>takeAct()</code> · <code>PXS.bindPad(el)</code> 키보드·가상 패드</li>
+      <li><code>PXS.loop(update, render)</code> rAF 게임 루프 · <code>PXS.storage.get/set</code> 기록 저장</li>
+    </ul>
+    <div class="sheet-foot">
+      이 화면의 게임은 《초코의 밤 골목 붕어빵 배달》 — 붕어빵 표시가 뜬 집을 차례로 찾아가 5채에 배달하세요.
+      봉투 온도가 식으면 초코 주변 어둠이 좁혀 오고, 화덕 곁에 서면 다시 따뜻해져요. 최고 기록은 이 기기에 저장돼요.
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   PXS — Pixel eXtra-Small pixel engine (240×160, zero dependencies)
+
+   PXS.art(grid, palette)   string grid → offscreen sprite canvas
+   PXS.flipH(sprite)        horizontal mirror copy
+   PXS.clear(color)         fill the 240×160 screen
+   PXS.rect(x, y, w, h, c)  pixel rectangle
+   PXS.sprite(s, x, y, fl)  draw a sprite at integer pixels
+   PXS.text(str, x, y, o)   crisp pixel text (Galmuri11 11px grid)
+   PXS.textW(str, size)     text width in px
+   PXS.input                keyboard + virtual pad (vec(), takeAct())
+   PXS.bindPad(el, cb)      pointer-event d-pad → input.pad
+   PXS.sfx                  built-in Web Audio chiptune (no files)
+   PXS.storage.get/set      localStorage with try/catch
+   PXS.loop(update, render) requestAnimationFrame loop, dt capped 50ms
+   ===================================================================== */
+const PXS = (() => {
+  const W = 240, H = 160;
+  const canvas = document.getElementById('px');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  canvas.width = W; canvas.height = H;
+  ctx.imageSmoothingEnabled = false;
+
+  /* ---------- storage ---------- */
+  const storage = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  };
+
+  /* ---------- art: string grid → sprite canvas ---------- */
+  function art(grid, pal) {
+    const w = grid[0].length, h = grid.length;
+    for (let y = 0; y < h; y++) {
+      if (grid[y].length !== w) throw new Error('PXS.art: row ' + y + ' is ' + grid[y].length + ' wide, expected ' + w + ' → "' + grid[y] + '"');
+    }
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const ch = grid[y][x];
+      if (ch === '.') continue;
+      const col = pal[ch];
+      if (!col) throw new Error('PXS.art: unknown palette char "' + ch + '" at ' + x + ',' + y);
+      g.fillStyle = col; g.fillRect(x, y, 1, 1);
+    }
+    c._w = w; c._h = h;
+    return c;
+  }
+  function flipH(src) {
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.translate(src.width, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
+    return c;
+  }
+
+  /* ---------- drawing helpers ---------- */
+  function clear(color) { ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); }
+  function rect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  function sprite(s, x, y, flip) {
+    x = Math.round(x); y = Math.round(y);
+    if (flip) {
+      ctx.save(); ctx.translate(x + s.width, y); ctx.scale(-1, 1); ctx.drawImage(s, 0, 0); ctx.restore();
+    } else ctx.drawImage(s, x, y);
+  }
+  const FONT = '"Galmuri11 Local","Galmuri11",ui-monospace,"Courier New",monospace';
+  function text(str, x, y, o) {
+    o = o || {};
+    const size = o.size || 11;
+    ctx.font = size + 'px ' + FONT;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = o.align || 'left';
+    if (o.shadow !== false) {
+      ctx.fillStyle = o.shadow || 'rgba(4,6,20,0.9)';
+      ctx.fillText(str, Math.round(x) + 1, Math.round(y) + 1);
+    }
+    ctx.fillStyle = o.color || '#fff3d6';
+    ctx.fillText(str, Math.round(x), Math.round(y));
+  }
+  function textW(str, size) {
+    ctx.font = (size || 11) + 'px ' + FONT;
+    return Math.ceil(ctx.measureText(str).width);
+  }
+
+  /* ---------- input: keyboard + virtual pad ---------- */
+  const input = {
+    keys: Object.create(null),
+    pad: { x: 0, y: 0 },
+    actHeld: false,
+    actEdge: false,
+    vec() {
+      if (this.pad.x || this.pad.y) return { x: this.pad.x, y: this.pad.y };
+      let x = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+      let y = (this.keys.down ? 1 : 0) - (this.keys.up ? 1 : 0);
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+      return { x: x, y: y };
+    },
+    takeAct() { const v = this.actEdge; this.actEdge = false; return v; }
+  };
+  const KEYMAP = {
+    ArrowLeft: 'left', a: 'left', A: 'left',
+    ArrowRight: 'right', d: 'right', D: 'right',
+    ArrowUp: 'up', w: 'up', W: 'up',
+    ArrowDown: 'down', s: 'down', S: 'down'
+  };
+  function isActKey(k) { return k === ' ' || k === 'Spacebar' || k === 'Enter' || k === 'z' || k === 'Z' || k === 'x' || k === 'X'; }
+  window.addEventListener('keydown', (e) => {
+    const k = KEYMAP[e.key];
+    if (k) { input.keys[k] = true; e.preventDefault(); return; }
+    if (isActKey(e.key)) {
+      if (!e.repeat) input.actEdge = true;
+      input.actHeld = true;
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = KEYMAP[e.key];
+    if (k) { input.keys[k] = false; return; }
+    if (isActKey(e.key)) input.actHeld = false;
+  });
+  window.addEventListener('blur', () => {
+    for (const k in input.keys) input.keys[k] = false;
+    input.pad.x = 0; input.pad.y = 0; input.actHeld = false;
+  });
+
+  /* virtual d-pad: drag from the pad center → 8-way snapped vector with light analog feel */
+  function bindPad(el, onChange) {
+    let pid = null;
+    function set(e) {
+      const r = el.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const dist = Math.hypot(dx, dy);
+      const dead = r.width * 0.10;
+      if (dist < dead) { input.pad.x = 0; input.pad.y = 0; return; }
+      const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      let m = Math.min(1, dist / (r.width * 0.38));
+      if (m < 0.62) m = 0.62;
+      input.pad.x = Math.round(Math.cos(a) * 100) / 100 * m;
+      input.pad.y = Math.round(Math.sin(a) * 100) / 100 * m;
+    }
+    const down = (e) => {
+      if (pid !== null) return;
+      pid = e.pointerId;
+      try { el.setPointerCapture(pid); } catch (_) {}
+      el.classList.add('drag'); set(e); onChange(input.pad, true); e.preventDefault();
+    };
+    const move = (e) => {
+      if (e.pointerId !== pid) return;
+      set(e); onChange(input.pad, true); e.preventDefault();
+    };
+    const up = (e) => {
+      if (e.pointerId !== pid) return;
+      pid = null; input.pad.x = 0; input.pad.y = 0;
+      el.classList.remove('drag'); onChange(input.pad, false);
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+  }
+
+  /* ---------- built-in chiptune SFX (Web Audio, zero files) ---------- */
+  const sfx = {
+    ac: null, master: null, humGain: null,
+    muted: storage.get('pxe_mute', '0') === '1',
+    ensure() {
+      if (this.ac) { if (this.ac.state === 'suspended') { try { this.ac.resume(); } catch (e) {} } return this.ac; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try {
+        const ac = new AC(); this.ac = ac;
+        const m = ac.createGain(); m.gain.value = this.muted ? 0 : 0.9; m.connect(ac.destination); this.master = m;
+        // warm brazier drone (two soft tones through a low-pass, gain driven by hum(level))
+        const hg = ac.createGain(); hg.gain.value = 0;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+        const o1 = ac.createOscillator(); o1.type = 'triangle'; o1.frequency.value = 82.41;
+        const o2 = ac.createOscillator(); o2.type = 'sine'; o2.frequency.value = 123.47;
+        const g2 = ac.createGain(); g2.gain.value = 0.35;
+        o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(hg); hg.connect(m);
+        o1.start(); o2.start();
+        this.humGain = hg;
+        if (ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+        return ac;
+      } catch (e) { return null; }
+    },
+    tone(freq, dur, opt) {
+      opt = opt || {};
+      const ac = this.ensure(); if (!ac) return;
+      try {
+        const t0 = ac.currentTime + (opt.delay || 0);
+        const o = ac.createOscillator(); const g = ac.createGain();
+        o.type = opt.type || 'square';
+        o.frequency.setValueAtTime(freq, t0);
+        if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * opt.slide), t0 + dur);
+        const vol = opt.vol == null ? 0.1 : opt.vol;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + (opt.attack || 0.008));
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(this.master);
+        o.start(t0); o.stop(t0 + dur + 0.04);
+      } catch (e) {}
+    },
+    noise(dur, opt) {
+      opt = opt || {};
+      const ac = this.ensure(); if (!ac) return;
+      try {
+        const t0 = ac.currentTime + (opt.delay || 0);
+        const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        const src = ac.createBufferSource(); src.buffer = buf;
+        const f = ac.createBiquadFilter(); f.type = opt.type || 'bandpass';
+        f.frequency.value = opt.freq || 1200; f.Q.value = opt.q || 0.8;
+        const g = ac.createGain(); g.gain.value = opt.vol == null ? 0.07 : opt.vol;
+        src.connect(f); f.connect(g); g.connect(this.master);
+        src.start(t0);
+      } catch (e) {}
+    },
+    deliver() {
+      this.tone(659.25, 0.09, { type: 'triangle', vol: 0.12 });
+      this.tone(880, 0.09, { type: 'triangle', vol: 0.12, delay: 0.07 });
+      this.tone(1318.5, 0.18, { type: 'triangle', vol: 0.11, delay: 0.14 });
+    },
+    step() { this.noise(0.05, { freq: 480, q: 0.9, vol: 0.03 }); },
+    breath() { this.noise(0.28, { freq: 900, q: 0.5, vol: 0.05 }); },
+    crackle() { this.noise(0.03, { freq: 2400 + Math.random() * 1800, q: 2, vol: 0.028 }); },
+    ui() { this.tone(880, 0.05, { type: 'square', vol: 0.05 }); },
+    win() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.14, { type: 'triangle', vol: 0.12, delay: i * 0.11 }));
+      this.tone(1318.5, 0.42, { type: 'triangle', vol: 0.1, delay: 0.46 });
+    },
+    lose() {
+      [392, 329.63, 261.63, 196].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.1, delay: i * 0.15, slide: 0.94 }));
+    },
+    hum(level) {
+      if (!this.humGain || !this.ac) return;
+      try { this.humGain.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.14, this.ac.currentTime, 0.09); } catch (e) {}
+    },
+    toggle() {
+      this.muted = !this.muted;
+      storage.set('pxe_mute', this.muted ? '1' : '0');
+      this.ensure();
+      if (this.master) this.master.gain.value = this.muted ? 0 : 0.9;
+      if (this.humGain) this.humGain.gain.value = 0;
+      return this.muted;
+    }
+  };
+
+  /* ---------- game loop ---------- */
+  function loop(update, render) {
+    let last = performance.now();
+    function frame(now) {
+      let dt = (now - last) / 1000; last = now;
+      if (dt > 0.05) dt = 0.05; if (dt < 0) dt = 0;
+      update(dt);
+      render(dt);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  return { W, H, canvas, ctx, art, flipH, clear, rect, sprite, text, textW, input, bindPad, sfx, storage, loop, fontStack: FONT };
+})();
+window.PXS = PXS;
+
+/* =====================================================================
+   Sample game: 《초코의 밤 골목 붕어빵 배달》
+   ===================================================================== */
+const ctx = PXS.ctx;
+const W = PXS.W, H = PXS.H;
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function hash(n) {
+  let x = Math.imul(n ^ (n >>> 15), 2246822519);
+  x = Math.imul(x ^ (x >>> 13), 3266489917);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+
+/* ---------------------------------------------------------------------
+   1. Art (all pure string grids — zero image files)
+   --------------------------------------------------------------------- */
+const COL = {
+  choco:  { o: '#7a2848', p: '#ff9ec4', l: '#ffd3e3', d: '#e2669c', e: '#221019', k: '#ff6f9c' },
+  bag:    { C: '#9a6b33', c: '#f7e3b2', r: '#e85a4c' },
+  bread:  { o: '#8a5223', b: '#f0b763', h: '#ffe2a6', e: '#3a2110', t: '#d99845' },
+  heart:  { r: '#ff6f9c', l: '#ffd3e3' },
+  snowman:{ h: '#232c52', H: '#3d4c82', w: '#e8f0ff', k: '#1a2140', n: '#ff8a3c', s: '#a9b8de' }
+};
+
+const SPR = {
+  down: PXS.art([
+    '.....oo.....',
+    '....oppo....',
+    '..ooppppoo..',
+    '.oppppppppo.',
+    'oppllllppppo',
+    'oppepppppepo',
+    'oppepppppepo',
+    'okkpppppkko.',
+    'odppppppppdo',
+    '.odppppppdo.',
+    '..oooooooo..',
+    '..odd..ddo..',
+    '..ooo..ooo..'
+  ], COL.choco),
+  up: PXS.art([
+    '.....oo.....',
+    '....oppo....',
+    '..ooppppoo..',
+    '.oppppppppo.',
+    'oppllllppppo',
+    'oppppppppppo',
+    'oppppppppppo',
+    'oppdpppppdpo',
+    'odppppppppdo',
+    '.odppppppdo.',
+    '..oooooooo..',
+    '..odd..ddo..',
+    '..ooo..ooo..'
+  ], COL.choco),
+  side: PXS.art([
+    '....oo.....',
+    '...oppo....',
+    '..oopppoo..',
+    '.opppppppo.',
+    'oppllpppppo',
+    'opllpppeppo',
+    'opplpppeppo',
+    'opppppppkpo',
+    'odpppppppdo',
+    '.odpppppdo.',
+    '..ooooooo..',
+    '..odd.ddo..',
+    '..ooo.ooo..'
+  ], COL.choco),
+  bag: PXS.art([
+    '.CCCCCC.',
+    'CccccccC',
+    'CccrrccC',
+    'CccrrccC',
+    'CccccccC',
+    'CccccccC',
+    '.CccccC.',
+    '..CCCC..'
+  ], COL.bag),
+  bread: PXS.art([
+    '..ooooo...',
+    '.ohhbbboto',
+    'obebhbbbto',
+    'obbbbbbbto',
+    '.obbbbbo..'
+  ], COL.bread),
+  heart: PXS.art([
+    '.r.r.',
+    'rlrrr',
+    '.rrr.',
+    '..r..'
+  ], COL.heart),
+  snowman: PXS.art([
+    '...hhh...',
+    '..hhhhh..',
+    '..HHHHH..',
+    '...www...',
+    '..wwwww..',
+    '.wwkwkww.',
+    '.wwwnwww.',
+    '..wwwww..',
+    '.wwwwwww.',
+    'wwwwwwwww',
+    'wwwwwwwww',
+    '.wwwwwww.',
+    '..sssss..'
+  ], COL.snowman)
+};
+SPR.sideL = PXS.flipH(SPR.side);
+
+/* ---------------------------------------------------------------------
+   2. World map
+   --------------------------------------------------------------------- */
+const SKY_H = 20;
+const SPEED = 46;          // virtual px/sec
+const DRAIN = 6.2;         // warmth per sec when away from a brazier
+const REGEN = 55;          // warmth per sec at a brazier core
+const MOON = { x: 162, y: 11 };
+
+const HOUSES = [
+  { id: 'A', x: 0,   y: 20,  w: 70, h: 38, door: 35,  down: true,  deliver: { x: 35,  y: 64 },  phase: 0.3 },
+  { id: 'B', x: 86,  y: 20,  w: 68, h: 38, door: 120, down: true,  deliver: { x: 120, y: 64 },  phase: 1.7 },
+  { id: 'C', x: 170, y: 20,  w: 70, h: 38, door: 205, down: true,  deliver: { x: 205, y: 64 },  phase: 3.1 },
+  { id: 'D', x: 0,   y: 108, w: 78, h: 50, door: 39,  down: false, deliver: { x: 39,  y: 102 }, phase: 4.2 },
+  { id: 'E', x: 154, y: 108, w: 86, h: 50, door: 197, down: false, deliver: { x: 197, y: 102 }, phase: 5.5 }
+];
+const ORDER = [0, 3, 2, 4, 1];   // A → D → C → E → B
+
+const BRAZIERS = [ { x: 116, y: 130 }, { x: 78, y: 28 } ];
+const LAMPS = [ { x: 66, y: 51 }, { x: 174, y: 51 } ];
+const SOLIDS = [
+  { x: 116, y: 130, r: 5 },   // bottom plaza brazier
+  { x: 78,  y: 28,  r: 5 },   // left nook brazier
+  { x: 162, y: 41,  r: 3 }    // snowman in the right nook
+];
+const SNOWZ = [
+  { x: 46,  y: 84,  w: 40, h: 16 },
+  { x: 132, y: 62,  w: 18, h: 30 },
+  { x: 86,  y: 84,  w: 30, h: 14 },
+  { x: 84,  y: 116, w: 20, h: 18 },
+  { x: 200, y: 76,  w: 28, h: 12 }
+];
+
+for (const h of HOUSES) {
+  if (h.down) {
+    h.roof = { x: h.x, y: h.y, w: h.w, h: 20 };
+    h.wall = { x: h.x, y: h.y + 20, w: h.w, h: h.h - 20 };
+  } else {
+    h.wall = { x: h.x, y: h.y, w: h.w, h: 18 };
+    h.roof = { x: h.x, y: h.y + 18, w: h.w, h: h.h - 18 };
+  }
+  h.chimX = h.roof.x + h.roof.w - 14;
+  h.chimY = h.down ? h.roof.y + 5 : h.roof.y + h.roof.h - 11;
+  h.delivered = false;
+}
+
+/* ---------------------------------------------------------------------
+   3. Game state
+   --------------------------------------------------------------------- */
+const G = {
+  state: 'title',          // title | playing | clear | over
+  time: 0, warmth: 100, delivered: 0,
+  near: 0,
+  bestMs: parseInt(PXS.storage.get('pxe_best_ms', '0'), 10) || 0,
+  newRecord: false,
+  endT: 0, overlayShown: true
+};
+const P = { x: 122, y: 74, dir: 'down', moving: false, walkT: 0, stepT: 0, snow: false };
+let T = 0;            // always-running visual clock
+let modalOpen = false;
+let warmT = 0, steamAcc = 0, smokeAcc = 0;
+const bagPos = { x: 0, y: 0 };
+
+function target() { return G.delivered < 5 ? HOUSES[ORDER[G.delivered]] : null; }
+
+/* ---------------------------------------------------------------------
+   4. Ground (static cache) + snow drifts
+   --------------------------------------------------------------------- */
+const groundCv = document.createElement('canvas'); groundCv.width = W; groundCv.height = H;
+function drawSlush(g, z) {
+  for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
+    const cx = Math.min(x - z.x, z.x + z.w - 1 - x), cy = Math.min(y - z.y, z.y + z.h - 1 - y);
+    if (cx + cy < 2) continue;
+    const h = hash(x * 928371 + y * 1237 + 5);
+    const h2 = hash(x * 17 + y * 313 + 91);
+    let col;
+    if (h < 0.55) col = '#7191d2'; else if (h < 0.8) col = '#88a8e2'; else col = '#5e7cbc';
+    if (h2 > 0.94) col = '#d6e6ff'; else if (h2 > 0.86) col = '#a9c4f2';
+    g.fillStyle = col; g.fillRect(x, y, 1, 1);
+  }
+  g.fillStyle = '#b6cff7';
+  for (let x = z.x + 2; x < z.x + z.w - 2; x++) if (hash(x * 3 + z.y) > 0.3) g.fillRect(x, z.y, 1, 1);
+}
+function buildGround() {
+  const g = groundCv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#1d2750'; g.fillRect(0, SKY_H, W, H - SKY_H);
+  // snow-dusted cobbles
+  for (let row = 0, y = SKY_H; y < H; y += 6, row++) {
+    const off = (row % 2) * 8;
+    for (let x = -off; x < W; x += 16) {
+      const h = hash(x * 7 + row * 131 + 17);
+      g.fillStyle = h < 0.34 ? '#212c58' : h < 0.68 ? '#253364' : '#1d2854';
+      g.fillRect(x, y, 16, 6);
+      g.fillStyle = '#141c3e'; g.fillRect(x, y + 5, 16, 1); g.fillRect(x + 15, y, 1, 5);
+      if (h > 0.70) { g.fillStyle = '#31417a'; g.fillRect(x + 2 + ((h * 100) | 0) % 9, y + 2, 2, 1); }
+    }
+  }
+  // dusting of snow pixels
+  for (let i = 0; i < 560; i++) {
+    const x = (hash(i * 31 + 5) * W) | 0, y = SKY_H + (hash(i * 57 + 11) * (H - SKY_H)) | 0;
+    const h = hash(i * 13 + 3);
+    g.fillStyle = h < 0.5 ? '#3a4a84' : h < 0.82 ? '#4d5f9c' : '#8ea4d8';
+    g.fillRect(x, y, h > 0.9 ? 2 : 1, 1);
+  }
+  // snow banks hugging the house walls (skip doorsteps)
+  for (let x = 0; x < W; x++) {
+    const inDoorTop = HOUSES.some(h => h.down && Math.abs(x - h.door) <= 8);
+    const inDoorBot = HOUSES.some(h => !h.down && Math.abs(x - h.door) <= 8);
+    if (!inDoorTop) {
+      const t = hash(x * 3 + 1) > 0.55 ? 2 : 1;
+      g.fillStyle = '#b9cbf3'; g.fillRect(x, 58, 1, t);
+      g.fillStyle = '#7f95cf'; g.fillRect(x, 58 + t, 1, 1);
+    }
+    if (!inDoorBot) {
+      const t = hash(x * 5 + 2) > 0.55 ? 2 : 1;
+      g.fillStyle = '#b9cbf3'; g.fillRect(x, 108 - t, 1, t);
+      g.fillStyle = '#7f95cf'; g.fillRect(x, 108 - t - 1, 1, 1);
+    }
+  }
+  // snow patch under the snowman in the right nook
+  g.fillStyle = '#c9d8fa';
+  for (let dy = -2; dy <= 2; dy++) { const hw = Math.round(Math.sqrt(36 - dy * dy)); g.fillRect(162 - hw, 46 + dy, hw * 2 + 1, 1); }
+  // slush patches
+  for (const z of SNOWZ) drawSlush(g, z);
+}
+buildGround();
+
+/* ---------------------------------------------------------------------
+   5. Particles, floats, snowflakes
+   --------------------------------------------------------------------- */
+const parts = [];
+const floats = [];
+function emit(type, x, y, o) {
+  o = o || {};
+  const p = { type, x, y, vx: 0, vy: 0, life: 0.8, max: 1, size: 1, c: '', spr: null };
+  if (type === 'steam') { p.vx = o.vx == null ? rnd(-3, 3) : o.vx; p.vy = o.vy == null ? rnd(-14, -8) : o.vy; p.life = o.life == null ? rnd(0.55, 1.0) : o.life; p.c = '236,244,255'; p.size = Math.random() < 0.35 ? 2 : 1; }
+  else if (type === 'smoke') { p.vx = o.vx == null ? rnd(-2, 4) : o.vx; p.vy = o.vy == null ? rnd(-7, -4) : o.vy; p.life = o.life == null ? rnd(1.1, 1.8) : o.life; p.c = '150,166,206'; p.size = 2; }
+  else if (type === 'ember') { p.vx = o.vx == null ? rnd(-7, 7) : o.vx; p.vy = o.vy == null ? rnd(-26, -12) : o.vy; p.life = o.life == null ? rnd(0.5, 1.1) : o.life; p.c = Math.random() < 0.4 ? '255,224,138' : '255,140,60'; }
+  else if (type === 'spark') { const a = Math.random() * Math.PI * 2, s = rnd(14, 42); p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s - 8; p.life = o.life == null ? rnd(0.3, 0.6) : o.life; p.c = Math.random() < 0.5 ? '255,224,138' : '255,180,94'; }
+  else if (type === 'heart') { p.vx = o.vx == null ? rnd(-4, 4) : o.vx; p.vy = o.vy == null ? rnd(-18, -11) : o.vy; p.life = o.life == null ? 0.9 : o.life; p.spr = SPR.heart; }
+  else if (type === 'puff') { p.vx = o.vx == null ? rnd(-10, 10) : o.vx; p.vy = o.vy == null ? rnd(-6, -1) : o.vy; p.life = o.life == null ? 0.3 : o.life; p.c = '196,220,255'; p.size = 2; }
+  else if (type === 'breath') { p.vx = o.vx == null ? 0 : o.vx; p.vy = o.vy == null ? 0 : o.vy; p.life = o.life == null ? (0.35 + Math.random() * 0.25) : o.life; p.c = '232,242,255'; p.size = Math.random() < 0.4 ? 2 : 1; }
+  p.max = p.life;
+  parts.push(p);
+  if (parts.length > 240) parts.splice(0, parts.length - 240);
+}
+function updateParticles(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.life -= dt;
+    if (p.life <= 0) { parts.splice(i, 1); continue; }
+    if (p.type === 'breath') { p.vx *= Math.pow(0.12, dt); p.vy *= Math.pow(0.2, dt); }
+    if (p.type === 'ember') { p.vy += 18 * dt; p.vx *= Math.pow(0.4, dt); }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i]; f.life -= dt; f.y -= 9 * dt;
+    if (f.life <= 0) floats.splice(i, 1);
+  }
+}
+function drawParticles(isLight) {
+  for (const p of parts) {
+    const isL = p.type === 'ember' || p.type === 'spark' || p.type === 'heart';
+    if (isL !== isLight) continue;
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.spr) {
+      ctx.globalAlpha = a;
+      PXS.sprite(p.spr, p.x - 2, p.y - 2);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = 'rgba(' + p.c + ',' + (a * (isL ? 1 : 0.82)).toFixed(3) + ')';
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+  }
+}
+function addFloat(text, x, y, color) {
+  floats.push({ text: text, x: x, y: y, color: color, life: 0.95, max: 0.95 });
+}
+function drawFloats() {
+  for (const f of floats) {
+    ctx.globalAlpha = clamp(f.life / 0.35, 0, 1);
+    PXS.text(f.text, Math.round(f.x - PXS.textW(f.text, 11) / 2), Math.round(f.y), { color: f.color, size: 11 });
+    ctx.globalAlpha = 1;
+  }
+}
+
+const snowflakes = [];
+for (let i = 0; i < 78; i++) {
+  snowflakes.push({ x: Math.random() * W, y: Math.random() * H, sp: rnd(7, 17), ph: rnd(0, 6.28), sz: Math.random() < 0.26 ? 2 : 1, front: Math.random() < 0.45 });
+}
+function updateSnow(dt) {
+  for (const s of snowflakes) {
+    s.y += s.sp * dt;
+    s.x += Math.sin(T * 0.9 + s.ph) * 7 * dt + 2.2 * dt;
+    if (s.y > H + 2) { s.y = -2; s.x = Math.random() * W; }
+    if (s.x > W + 2) s.x = -2; else if (s.x < -2) s.x = W + 2;
+  }
+}
+function drawSnow(front) {
+  for (const s of snowflakes) {
+    if (s.front !== front) continue;
+    ctx.fillStyle = front ? 'rgba(236,244,255,0.9)' : 'rgba(140,160,215,0.5)';
+    ctx.fillRect(Math.round(s.x), Math.round(s.y), s.sz, s.sz);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   6. Scene drawing
+   --------------------------------------------------------------------- */
+const STARS = [];
+for (let i = 0; i < 26; i++) STARS.push({ x: (hash(i * 13 + 1) * W) | 0, y: (hash(i * 29 + 5) * 19) | 0, ph: hash(i * 7 + 3) * 6.28, b: 0.35 + hash(i * 11) * 0.65 });
+
+function drawSky() {
+  const gr = ctx.createLinearGradient(0, 0, 0, SKY_H + 4);
+  gr.addColorStop(0, '#060a1e'); gr.addColorStop(0.7, '#101a42'); gr.addColorStop(1, '#1b2758');
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, SKY_H + 4);
+  for (const s of STARS) {
+    const a = s.b * (0.55 + 0.45 * Math.sin(T * 1.8 + s.ph));
+    ctx.fillStyle = 'rgba(214,228,255,' + clamp(a, 0, 1).toFixed(2) + ')';
+    ctx.fillRect(s.x, s.y, 1, 1);
+  }
+  // distant rooftops silhouettes peeking through the alley gaps
+  ctx.fillStyle = '#0d1330';
+  ctx.fillRect(62, 13, 30, 7); ctx.fillRect(66, 10, 10, 3); ctx.fillRect(80, 11, 8, 2);
+  ctx.fillRect(148, 12, 28, 8); ctx.fillRect(156, 9, 12, 3); ctx.fillRect(171, 10, 6, 2);
+  ctx.fillStyle = '#ffcf7a';
+  ctx.fillRect(70, 16, 1, 1); ctx.fillRect(82, 15, 1, 1); ctx.fillRect(160, 16, 1, 1); ctx.fillRect(166, 14, 1, 1);
+  // moon: the disc is drawn in the light pass (it stays bright while the alley darkens)
+  // slow clouds
+  ctx.fillStyle = 'rgba(120,140,200,0.16)';
+  const c1 = ((T * 3.2) % (W + 60)) - 30;
+  ctx.fillRect(c1 | 0, 6, 26, 2); ctx.fillRect((c1 + 7) | 0, 4, 14, 2);
+  ctx.fillStyle = 'rgba(120,140,200,0.12)';
+  const c2 = ((T * 1.7 + 110) % (W + 60)) - 30;
+  ctx.fillRect(c2 | 0, 15, 20, 2); ctx.fillRect((c2 + 5) | 0, 17, 12, 1);
+}
+
+function drawSnowSparkles() {
+  for (let zi = 0; zi < SNOWZ.length; zi++) {
+    const z = SNOWZ[zi];
+    for (let k = 0; k < 5; k++) {
+      const hx = hash(zi * 97 + k * 13 + 3), hy = hash(zi * 53 + k * 29 + 7);
+      const x = z.x + 2 + Math.floor(hx * (z.w - 4)), y = z.y + 2 + Math.floor(hy * (z.h - 4));
+      const tw = Math.sin(T * 2.6 + k * 1.9 + zi * 2.3);
+      if (tw > 0.55) {
+        ctx.fillStyle = 'rgba(232,244,255,' + clamp((tw - 0.55) * 2, 0, 1).toFixed(2) + ')';
+        ctx.fillRect(x, y, 1, 1);
+        if (tw > 0.9) { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1); }
+      }
+    }
+  }
+}
+
+function drawLamp(l) {
+  PXS.rect(l.x - 1, l.y - 8, 3, 3, '#3a477c');       // bracket
+  PXS.rect(l.x - 3, l.y - 6, 7, 1, '#4a5a96');
+  PXS.rect(l.x - 4, l.y - 5, 9, 2, '#334175');      // cap
+  PXS.rect(l.x - 3, l.y - 3, 7, 7, '#ffd27a');      // glass
+  PXS.rect(l.x - 2, l.y - 2, 5, 4, '#fff1c0');      // core
+  PXS.rect(l.x - 4, l.y + 4, 9, 1, '#334175');      // base
+  PXS.rect(l.x - 4, l.y - 3, 1, 7, '#334175'); PXS.rect(l.x + 4, l.y - 3, 1, 7, '#334175');
+}
+
+function drawHouse(h) {
+  const R = h.roof, Wl = h.wall;
+  const isTgt = (G.state === 'playing' && target() === h);
+  /* ---- roof ---- */
+  PXS.rect(R.x, R.y, R.w, R.h, '#35426d');
+  for (let y = R.y + 2; y < R.y + R.h; y += 4) PXS.rect(R.x, y, R.w, 1, '#46578a');
+  for (let x = R.x + 3; x < R.x + R.w; x += 6) for (let y = R.y + 1; y < R.y + R.h; y += 4) PXS.rect(x, y, 1, 3, '#2a365f');
+  PXS.rect(R.x, h.down ? R.y : R.y + R.h - 2, R.w, h.down ? 1 : 2, '#5c70a8');
+  // snow on the outer roof edge + scattered patches
+  for (let x = R.x; x < R.x + R.w; x++) {
+    const hh = hash(x * 71 + h.x * 3 + 9);
+    if (hh > 0.2) {
+      const d = hh > 0.62 ? 3 : 2;
+      if (h.down) { PXS.rect(x, R.y, 1, d, '#dbe6ff'); if (hh > 0.86) PXS.rect(x, R.y + d, 1, 1, '#a9bbe8'); }
+      else { PXS.rect(x, R.y + R.h - d, 1, d, '#dbe6ff'); if (hh > 0.86) PXS.rect(x, R.y + R.h - d - 1, 1, 1, '#a9bbe8'); }
+    }
+  }
+  for (let i = 0; i < R.w; i++) {
+    const hh = hash(h.x * 13 + i * 29 + 77), yy = hash(i * 7 + h.x + 3);
+    if (hh > 0.8) PXS.rect(R.x + i, R.y + 4 + Math.floor(yy * (R.h - 7)), 2, 1, '#c9d8fa');
+  }
+  /* ---- chimney ---- */
+  PXS.rect(h.chimX - 1, h.chimY - 1, 8, 7, '#221a33');
+  PXS.rect(h.chimX, h.chimY, 6, 5, '#5a4668');
+  PXS.rect(h.chimX, h.chimY, 6, 1, '#7a6390');
+  PXS.rect(h.chimX + 1, h.chimY + 2, 2, 1, '#4a3a58');
+  /* ---- wall ---- */
+  PXS.rect(Wl.x, Wl.y, Wl.w, Wl.h, '#4c3a5e');
+  for (let i = 0; i < 24; i++) {
+    const bx = Wl.x + ((hash(h.x + i * 37 + 1) * (Wl.w - 3)) | 0), by = Wl.y + ((hash(i * 53 + h.x + 7) * Wl.h) | 0);
+    PXS.rect(bx, by, 2, 1, hash(i + h.x) > 0.5 ? '#57446c' : '#41315a');
+  }
+  PXS.rect(Wl.x, h.down ? Wl.y + Wl.h - 2 : Wl.y, Wl.w, 2, '#2b2040');   // shadow trim at ground edge
+  PXS.rect(Wl.x, h.down ? Wl.y : Wl.y + Wl.h - 1, Wl.w, 1, '#3a2c52');
+  /* ---- door ---- */
+  const dw = 14, dh = 16;
+  const dx = h.door - dw / 2;
+  const dy = h.down ? Wl.y + Wl.h - dh : Wl.y;
+  PXS.rect(dx - 2, dy - 2, dw + 4, dh + 4, '#1c1228');
+  PXS.rect(dx - 1, dy - 1, dw + 2, dh + 2, '#3b2418');
+  PXS.rect(dx, dy, dw, dh, '#6b4226');
+  for (let x = dx + 2; x < dx + dw; x += 3) PXS.rect(x, dy, 1, dh, '#52301a');
+  PXS.rect(dx, dy, dw, 1, '#8a5a34');
+  PXS.rect(dx + (h.door % 2 ? 3 : dw - 4), dy + 7, 2, 2, '#ffd27a');    // knob
+  PXS.rect(dx + 1, h.down ? dy + dh - 1 : dy, dw - 2, 1, h.delivered ? '#ffd27a' : '#c98a4e');
+  /* ---- stone doorstep ---- */
+  const matY = h.down ? 58 : 104;
+  PXS.rect(dx + 1, matY, dw - 2, 4, '#3a4a82');
+  PXS.rect(dx + 1, matY, dw - 2, 1, '#5a6ca6');
+  /* ---- windows (warm amber) ---- */
+  const wxs = [h.door - 23, h.door + 23 - 8];
+  const wy = Wl.y + Math.floor((Wl.h - 9) / 2);
+  const f = 0.5 + 0.5 * Math.sin(T * 2.2 + h.phase);
+  for (const wx of wxs) {
+    PXS.rect(wx - 1, wy - 1, 10, 10, '#241830');
+    let warm;
+    if (h.delivered) warm = f > 0.5 ? '#ffe6a6' : '#ffd27a';
+    else if (isTgt) warm = f > 0.5 ? '#ffcf8a' : '#e8b06e';
+    else warm = f > 0.35 ? '#ffc46b' : '#f0b25e';
+    PXS.rect(wx, wy, 8, 8, warm);
+    PXS.rect(wx, wy, 8, 1, '#fff1c0');
+    PXS.rect(wx + 3, wy, 1, 8, '#7a4a2a');
+    PXS.rect(wx, wy + 3, 8, 1, '#7a4a2a');
+  }
+  /* ---- pulsing delivery ring at the doorstep for the current target ---- */
+  if (isTgt) {
+    const pulse = 0.5 + 0.5 * Math.sin(T * 6);
+    ctx.strokeStyle = 'rgba(255,207,122,' + (0.45 + 0.5 * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(h.deliver.x + 0.5, h.deliver.y + 0.5, 7 + pulse * 3, (7 + pulse * 3) * 0.55, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawMoon() {
+  const mx = MOON.x, my = MOON.y;
+  ctx.fillStyle = '#fff3cf';
+  for (let dy = -5; dy <= 5; dy++) {
+    const hw = Math.floor(Math.sqrt(25 - dy * dy) + 0.4);
+    ctx.fillRect(mx - hw, my + dy, hw * 2 + 1, 1);
+  }
+  ctx.fillStyle = '#e3d09a';
+  ctx.fillRect(mx - 2, my - 2, 2, 2); ctx.fillRect(mx + 1, my + 1, 2, 1); ctx.fillRect(mx - 1, my + 3, 1, 1);
+  ctx.fillStyle = '#fff9e2';
+  ctx.fillRect(mx - 3, my - 3, 1, 1); ctx.fillRect(mx + 1, my - 2, 1, 1);
+}
+
+function drawTargetBeacon() {
+  const tgt = G.state === 'playing' ? target() : (G.state === 'title' ? HOUSES[0] : null);
+  if (!tgt) return;
+  const bob = Math.round(Math.sin(T * 4.2));
+  const cx = tgt.door;
+  // top-row houses: the bubble sits on the roof above the door; bottom-row: floats in the alley before its door
+  const by = tgt.down ? (tgt.roof.y + tgt.roof.h - 16 + bob) : (tgt.wall.y - 14 + bob);
+  const bc = (0.6 + 0.4 * Math.sin(T * 6)) > 0.8 ? '#ffe2a6' : '#c98a4e';
+  // little order bubble with a tail pointing at the door
+  PXS.rect(cx - 8, by, 16, 10, 'rgba(9,12,32,0.9)');
+  PXS.rect(cx - 8, by, 16, 1, bc); PXS.rect(cx - 8, by + 9, 16, 1, bc);
+  PXS.rect(cx - 8, by, 1, 10, bc); PXS.rect(cx + 7, by, 1, 10, bc);
+  PXS.rect(cx - 2, by + 10, 5, 1, bc); PXS.rect(cx - 1, by + 11, 3, 1, bc); PXS.rect(cx, by + 12, 1, 1, bc);
+  PXS.rect(cx - 1, by + 10, 2, 1, 'rgba(9,12,32,0.9)');
+  PXS.sprite(SPR.bread, cx - 5, by + 2);
+}
+
+function pxCircle(cx, cy, r, color) {
+  ctx.fillStyle = color;
+  for (let dy = -r; dy <= r; dy++) {
+    const half = Math.floor(Math.sqrt(r * r - dy * dy) + 0.35);
+    ctx.fillRect(cx - half, cy + dy, half * 2 + 1, 1);
+  }
+}
+function drawBrazier(b, idx) {
+  const flick = 0.5 + 0.5 * Math.sin(T * (9 + idx * 2) + idx * 1.7);
+  PXS.rect(b.x - 7, b.y + 4, 3, 3, '#141222'); PXS.rect(b.x + 4, b.y + 4, 3, 3, '#141222');
+  pxCircle(b.x, b.y, 7, '#0e0c1a');
+  pxCircle(b.x, b.y, 6, '#3b3550');
+  pxCircle(b.x, b.y, 5, '#241f36');
+  const cols = ['#ff5a1f', '#ff7b2e', '#ffa63d', '#ffd166', '#ffe89a'];
+  const tick = Math.floor(T * 7) % 3;
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    if (dx * dx + dy * dy > 18) continue;
+    const h = hash((dx + 8) * 31 + (dy + 8) * 17 + idx * 101 + tick * 13);
+    const ci = Math.min(4, Math.floor(h * 4.2 + flick * 1.4));
+    PXS.rect(b.x + dx, b.y + dy, 1, 1, cols[ci]);
+  }
+  PXS.rect(b.x, b.y - 4, 1, 9, '#1a1626');
+  PXS.rect(b.x - 4, b.y, 9, 1, '#1a1626');
+}
+
+function drawPlayer() {
+  const px = Math.round(P.x), py = Math.round(P.y);
+  ctx.fillStyle = 'rgba(4,6,18,0.5)';
+  ctx.beginPath(); ctx.ellipse(px, py + 3, 6, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+  const bob = G.state === 'playing'
+    ? (P.moving ? (Math.sin(P.walkT * 15) > 0 ? -1 : 0) : (Math.sin(T * 2.4) > 0.3 ? -1 : 0))
+    : (Math.sin(T * 2.2) > 0.2 ? -1 : 0);
+  let spr, ox;
+  if (P.dir === 'down') { spr = SPR.down; ox = -6; }
+  else if (P.dir === 'up') { spr = SPR.up; ox = -6; }
+  else if (P.dir === 'right') { spr = SPR.side; ox = -5; }
+  else { spr = SPR.sideL; ox = -6; }
+  PXS.sprite(spr, px + ox, py + 4 - spr.height + bob);
+  let bx, by;
+  if (P.dir === 'down') { bx = px + 3; by = py - 4 + bob; }
+  else if (P.dir === 'up') { bx = px - 10; by = py - 6 + bob; }
+  else if (P.dir === 'right') { bx = px + 3; by = py - 3 + bob; }
+  else { bx = px - 11; by = py - 3 + bob; }
+  PXS.sprite(SPR.bag, bx, by);
+  bagPos.x = bx + 4; bagPos.y = by;
+}
+
+/* ---- darkness & warm glow passes ---- */
+const lightCv = document.createElement('canvas'); lightCv.width = W; lightCv.height = H;
+const lctx = lightCv.getContext('2d');
+function lightHole(g, x, y, r, s) {
+  if (r <= 0) return;
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, 'rgba(0,0,0,' + s + ')');
+  gr.addColorStop(0.6, 'rgba(0,0,0,' + (s * 0.82).toFixed(2) + ')');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+function applyDarkness() {
+  const cold = G.state === 'title' ? 0.22 : clamp(1 - G.warmth / 100, 0, 1);
+  const darkA = 0.16 + 0.80 * cold;
+  lctx.globalCompositeOperation = 'source-over';
+  lctx.clearRect(0, 0, W, H);
+  lctx.fillStyle = 'rgba(4,6,20,' + darkA.toFixed(3) + ')';
+  lctx.fillRect(0, 0, W, H);
+  lctx.globalCompositeOperation = 'destination-out';
+  const flick = 0.5 + 0.5 * Math.sin(T * 7.3);
+  lightHole(lctx, P.x, P.y - 3, 30 + 92 * (1 - cold) + flick * 3, 1);
+  for (let i = 0; i < BRAZIERS.length; i++) {
+    const b = BRAZIERS[i];
+    lightHole(lctx, b.x, b.y, 46 + Math.sin(T * 9 + i * 2) * 3, 0.9);
+  }
+  for (const l of LAMPS) lightHole(lctx, l.x, l.y, 24, 0.8);
+  for (const h of HOUSES) if (h.delivered) {
+    const wyy = h.wall.y + Math.floor((h.wall.h - 9) / 2) + 4;
+    lightHole(lctx, h.door - 23 + 4, wyy, 16, 0.55);
+    lightHole(lctx, h.door + 23 - 4, wyy, 16, 0.55);
+  }
+  ctx.drawImage(lightCv, 0, 0);
+}
+function warmGlow(x, y, r, rgb, a) {
+  const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, 'rgba(' + rgb + ',' + a.toFixed(3) + ')');
+  gr.addColorStop(0.5, 'rgba(' + rgb + ',' + (a * 0.45).toFixed(3) + ')');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  ctx.fillStyle = gr; ctx.fillRect(Math.floor(x - r), Math.floor(y - r), r * 2 + 1, r * 2 + 1);
+}
+function drawGlows() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < BRAZIERS.length; i++) {
+    const b = BRAZIERS[i];
+    const fl = 0.82 + 0.18 * Math.sin(T * 8 + i * 1.9);
+    warmGlow(b.x, b.y - 1, 34 * fl, '255,132,48', 0.42);
+    warmGlow(b.x, b.y - 1, 12, '255,214,120', 0.35);
+  }
+  for (const l of LAMPS) warmGlow(l.x, l.y, 22, '255,196,110', 0.24);
+  for (const h of HOUSES) {
+    const wyy = h.wall.y + Math.floor((h.wall.h - 9) / 2) + 4;
+    const k = h.delivered ? 0.34 : 0.22;
+    warmGlow(h.door - 23 + 4, wyy, 14, '255,176,90', k);
+    warmGlow(h.door + 23 - 4, wyy, 14, '255,176,90', k);
+  }
+  const tgt = G.state === 'playing' ? target() : (G.state === 'title' ? HOUSES[0] : null);
+  if (tgt) warmGlow(tgt.door, tgt.down ? tgt.roof.y + tgt.roof.h - 10 : tgt.wall.y - 8, 15, '255,190,110', 0.28 + 0.12 * Math.sin(T * 6));
+  warmGlow(MOON.x, MOON.y, 18, '255,238,196', 0.16);
+  ctx.globalCompositeOperation = 'source-over';
+  drawMoon();
+}
+
+/* ---- in-canvas HUD (crisp Korean pixel text) ---- */
+function pill(x, y, w, h, border) {
+  ctx.fillStyle = 'rgba(7,10,28,0.84)';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = border || 'rgba(120,140,205,0.38)';
+  ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h);
+}
+function drawHUD() {
+  // 1) 배달 0/5
+  const s1 = '배달 ' + G.delivered + '/5';
+  const tw1 = PXS.textW(s1, 11);
+  const w1 = 5 + 10 + 4 + tw1 + 6;
+  pill(2, 2, w1, 15);
+  PXS.sprite(SPR.bread, 5, 7);
+  PXS.text(s1, 19, 3, { color: '#ffe9b0' });
+  // 2) 온도 bar
+  const lab = '온도';
+  const lw = PXS.textW(lab, 11);
+  const barW = 36;
+  const w2 = 4 + lw + 4 + barW + 2 + 4;
+  const x2 = 2 + w1 + 3;
+  const low = G.warmth < 25;
+  const blink = low ? (Math.sin(T * 14) > 0 ? '#ff6b7a' : '#ffb3bd') : null;
+  pill(x2, 2, w2, 15, low ? 'rgba(255,107,122,0.9)' : null);
+  PXS.text(lab, x2 + 4, 3, { color: '#ffd9a0' });
+  const bx = x2 + 4 + lw + 4, by = 6;
+  ctx.fillStyle = '#0a0f26'; ctx.fillRect(bx - 1, by - 1, barW + 2, 8);
+  ctx.fillStyle = '#1b2750'; ctx.fillRect(bx, by, barW, 6);
+  const fw = Math.max(0, Math.round(barW * G.warmth / 100));
+  if (fw > 0) {
+    ctx.fillStyle = low ? blink : (G.warmth > 55 ? '#ffc46b' : '#ff9a4e');
+    ctx.fillRect(bx, by, fw, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(bx, by, fw, 1);
+  }
+  // 3) 시간
+  const s3 = '시간 ' + G.time.toFixed(1) + '초';
+  const tw3 = PXS.textW(s3, 11);
+  const w3 = tw3 + 12;
+  const x3 = W - 2 - w3;
+  pill(x3, 2, w3, 15);
+  PXS.text(s3, x3 + 6, 3, { color: '#dbe6ff' });
+}
+
+/* ---------------------------------------------------------------------
+   7. Game logic
+   --------------------------------------------------------------------- */
+function inSnow(x, y) {
+  for (const z of SNOWZ) if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) return true;
+  return false;
+}
+function blocked(x, y) {
+  if (x < 4 || x > W - 4 || y < 22 || y > 155) return true;
+  const l = x - 4, r = x + 4, t = y - 3, b = y + 4;
+  for (const h of HOUSES) if (l < h.x + h.w && r > h.x && t < h.y + h.h && b > h.y) return true;
+  for (const s of SOLIDS) { const dx = x - s.x, dy = y - s.y; const rr = s.r + 3.2; if (dx * dx + dy * dy < rr * rr) return true; }
+  return false;
+}
+
+function resetRun() {
+  G.time = 0; G.warmth = 100; G.delivered = 0; G.newRecord = false; G.endT = 0; G.overlayShown = false; G.near = 0;
+  P.x = 122; P.y = 74; P.dir = 'down'; P.moving = false; P.walkT = 0; P.stepT = 0; P.snow = false;
+  for (const h of HOUSES) h.delivered = false;
+  parts.length = 0; floats.length = 0;
+  warmT = 0; steamAcc = 0;
+}
+function hideOverlays() { $('ovTitle').hidden = true; $('ovClear').hidden = true; $('ovOver').hidden = true; }
+function startGame() {
+  hideOverlays();
+  resetRun();
+  G.state = 'playing';
+  PXS.sfx.ensure();
+  PXS.sfx.ui();
+}
+
+function deliver(h) {
+  h.delivered = true;
+  G.delivered += 1;
+  G.warmth = Math.min(100, G.warmth + 8);
+  PXS.sfx.deliver();
+  addFloat('냠!', h.deliver.x, h.deliver.y - 16, '#ffd0e2');
+  for (let i = 0; i < 14; i++) emit('spark', h.deliver.x + rnd(-5, 5), h.deliver.y - rnd(0, 8), {});
+  for (let i = 0; i < 3; i++) emit('heart', h.deliver.x + rnd(-8, 8), h.deliver.y - 8 - i * 3, {});
+  if (G.delivered >= 5) {
+    const ms = Math.round(G.time * 1000);
+    G.newRecord = G.bestMs === 0 || ms < G.bestMs;
+    if (G.newRecord) { G.bestMs = ms; PXS.storage.set('pxe_best_ms', ms); }
+    G.state = 'clear'; G.endT = 0.6; G.overlayShown = false;
+    PXS.sfx.win();
+  }
+}
+function gameOver() {
+  G.state = 'over'; G.endT = 0.5; G.overlayShown = false;
+  PXS.sfx.hum(0); PXS.sfx.lose();
+}
+function doAct() {
+  const tgt = target();
+  if (tgt) {
+    const d = Math.hypot(P.x - tgt.deliver.x, P.y - tgt.deliver.y);
+    if (d < 16) { deliver(tgt); return; }
+  }
+  // "호호" warm breath puff
+  PXS.sfx.breath();
+  const dx = P.dir === 'left' ? -1 : P.dir === 'right' ? 1 : 0;
+  const dy = P.dir === 'up' ? -1 : P.dir === 'down' ? 1 : 0;
+  for (let i = 0; i < 5; i++) {
+    emit('breath', P.x + dx * 5 + rnd(-2, 2), P.y - 4 + dy * 3 + rnd(-2, 2), { vx: dx * rnd(10, 22) + rnd(-3, 3), vy: dy * rnd(8, 16) - 4 });
+  }
+}
+
+function updatePlaying(dt) {
+  G.time += dt;
+  const v = PXS.input.vec();
+  const len = Math.hypot(v.x, v.y);
+  P.moving = len > 0.08;
+  if (P.moving) {
+    if (Math.abs(v.x) >= Math.abs(v.y) && Math.abs(v.x) > 0.05) P.dir = v.x > 0 ? 'right' : 'left';
+    else if (Math.abs(v.y) > 0.05) P.dir = v.y > 0 ? 'down' : 'up';
+    P.snow = inSnow(P.x, P.y);
+    const sp = SPEED * (P.snow ? 0.5 : 1) * Math.min(1, len);
+    const nx = P.x + (v.x / len) * sp * dt;
+    const ny = P.y + (v.y / len) * sp * dt;
+    if (!blocked(nx, P.y)) P.x = nx;
+    if (!blocked(P.x, ny)) P.y = ny;
+    P.walkT += dt * (P.snow ? 0.6 : 1);
+    P.stepT -= dt;
+    if (P.stepT <= 0) {
+      P.stepT = 0.26;
+      PXS.sfx.step();
+      if (P.snow) emit('puff', P.x + rnd(-2, 2), P.y + 3, {});
+    }
+  } else {
+    P.snow = inSnow(P.x, P.y);
+  }
+
+  // warmth near braziers
+  let near = 0;
+  for (const b of BRAZIERS) {
+    const d = Math.hypot(P.x - b.x, P.y - b.y);
+    const lvl = clamp(1 - (d - 5) / 21, 0, 1);
+    if (lvl > near) near = lvl;
+  }
+  G.near = near;
+  if (near >= 0.3) {
+    G.warmth = Math.min(100, G.warmth + REGEN * near * dt);
+    warmT -= dt;
+    if (warmT <= 0 && G.warmth < 99.5) {
+      warmT = 1.15;
+      addFloat('따끈따끈', P.x, P.y - 18, '#ffcf7a');
+      emit('ember', P.x + rnd(-5, 5), P.y - 2, {});
+    }
+  } else {
+    G.warmth -= DRAIN * dt;
+  }
+  PXS.sfx.hum(near);
+  if (near > 0.2 && Math.random() < dt * 5) PXS.sfx.crackle();
+  if (G.warmth <= 0) { G.warmth = 0; gameOver(); return; }
+  if (G.warmth > 100) G.warmth = 100;
+
+  // delivery
+  const tgt = target();
+  if (tgt) {
+    const d = Math.hypot(P.x - tgt.deliver.x, P.y - tgt.deliver.y);
+    if (d < 9.5) deliver(tgt);
+  }
+  if (PXS.input.takeAct() && G.state === 'playing') doAct();
+}
+
+function showEnd() {
+  if (G.state === 'clear') {
+    $('clrTime').textContent = G.time.toFixed(2) + '초';
+    $('clrBest').textContent = G.newRecord
+      ? '신기록! 최고 기록 ' + (G.bestMs / 1000).toFixed(2) + '초'
+      : '최고 기록 ' + (G.bestMs / 1000).toFixed(2) + '초';
+    $('clrTemp').textContent = '봉투 온도 ' + Math.round(G.warmth) + '%';
+    $('noteBest').textContent = (G.bestMs / 1000).toFixed(2) + '초' + (G.newRecord ? ' (신기록!)' : '');
+    $('ovClear').hidden = false;
+  } else {
+    $('ovrStats').textContent = '배달 ' + G.delivered + '/5 · ' + G.time.toFixed(1) + '초';
+    $('ovOver').hidden = false;
+  }
+}
+
+function updateVisual(dt) {
+  for (let i = 0; i < BRAZIERS.length; i++) {
+    const b = BRAZIERS[i];
+    b.acc = (b.acc || 0) - dt;
+    if (b.acc <= 0) { b.acc = rnd(0.05, 0.14); emit('ember', b.x + rnd(-3.5, 3.5), b.y + rnd(-4, 0), {}); }
+  }
+  smokeAcc -= dt;
+  if (smokeAcc <= 0) {
+    smokeAcc = 0.28;
+    for (const h of HOUSES) if (h.delivered || (G.state === 'title' && h === HOUSES[1])) emit('smoke', h.chimX + 3, h.chimY - 1, {});
+  }
+  steamAcc -= dt;
+  if (steamAcc <= 0) {
+    const warm = G.state === 'title' ? 0.7 : G.warmth / 100;
+    steamAcc = 0.55 - 0.36 * warm + rnd(0, 0.08);
+    if (Math.random() < 0.35 + warm * 0.6) emit('steam', bagPos.x + rnd(-1, 1), bagPos.y + 1, {});
+  }
+}
+
+function update(dt) {
+  T += dt;
+  if (G.state === 'title') {
+    if (!modalOpen && PXS.input.takeAct()) { startGame(); return; }
+    PXS.sfx.hum(0);
+  } else if (G.state === 'playing') {
+    if (!modalOpen) updatePlaying(dt); else { PXS.input.takeAct(); PXS.sfx.hum(0); }
+  } else {
+    PXS.input.takeAct();
+    PXS.sfx.hum(0);
+    if (!G.overlayShown) { G.endT -= dt; if (G.endT <= 0) { G.overlayShown = true; showEnd(); } }
+  }
+  updateParticles(dt);
+  updateSnow(dt);
+  updateVisual(dt);
+}
+
+function render() {
+  PXS.clear('#0b1026');
+  drawSky();
+  ctx.drawImage(groundCv, 0, 0);
+  drawSnowSparkles();
+  for (const l of LAMPS) drawLamp(l);
+  for (const h of HOUSES) drawHouse(h);
+  // snowman in the right nook
+  ctx.fillStyle = 'rgba(4,6,18,0.45)';
+  ctx.beginPath(); ctx.ellipse(162, 46, 5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+  PXS.sprite(SPR.snowman, 158, 33);
+  drawTargetBeacon();
+  for (let i = 0; i < BRAZIERS.length; i++) drawBrazier(BRAZIERS[i], i);
+  drawPlayer();
+  drawParticles(false);
+  drawSnow(false);
+  applyDarkness();
+  drawGlows();
+  drawParticles(true);
+  drawSnow(true);
+  drawFloats();
+  if (G.state !== 'title') drawHUD();
+}
+
+/* ---------------------------------------------------------------------
+   8. UI wiring
+   --------------------------------------------------------------------- */
+const padEl = $('pad');
+const arms = { up: $('armUp'), down: $('armDown'), left: $('armLeft'), right: $('armRight') };
+function paintArms(v) {
+  arms.up.classList.toggle('on', v.y < -0.15);
+  arms.down.classList.toggle('on', v.y > 0.15);
+  arms.left.classList.toggle('on', v.x < -0.15);
+  arms.right.classList.toggle('on', v.x > 0.15);
+}
+PXS.bindPad(padEl, (v) => paintArms(v));
+
+const btnAct = $('btnAct');
+btnAct.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  PXS.sfx.ensure();
+  PXS.input.actEdge = true;
+  PXS.input.actHeld = true;
+  btnAct.classList.add('down');
+  try { btnAct.setPointerCapture(e.pointerId); } catch (_) {}
+});
+const actUp = () => { PXS.input.actHeld = false; btnAct.classList.remove('down'); };
+btnAct.addEventListener('pointerup', actUp);
+btnAct.addEventListener('pointercancel', actUp);
+btnAct.addEventListener('lostpointercapture', actUp);
+
+const btnSound = $('btnSound');
+function refreshSoundBtn() {
+  btnSound.textContent = PXS.sfx.muted ? '소리 끔' : '소리 켬';
+  btnSound.setAttribute('aria-pressed', PXS.sfx.muted ? 'false' : 'true');
+  btnSound.classList.toggle('off', PXS.sfx.muted);
+}
+btnSound.addEventListener('click', () => {
+  PXS.sfx.ensure();
+  PXS.sfx.toggle();
+  refreshSoundBtn();
+  PXS.sfx.ui();
+});
+
+function openInfo() { modalOpen = true; $('infoModal').hidden = false; PXS.sfx.hum(0); }
+function closeInfo() { modalOpen = false; $('infoModal').hidden = true; }
+
+$('btnStart').addEventListener('click', startGame);
+$('btnAgain').addEventListener('click', startGame);
+$('btnRetry').addEventListener('click', startGame);
+$('btnRestart').addEventListener('click', startGame);
+$('btnInfo').addEventListener('click', openInfo);
+$('btnInfoClear').addEventListener('click', openInfo);
+$('btnInfoOver').addEventListener('click', openInfo);
+$('btnInfoClose').addEventListener('click', closeInfo);
+$('infoModal').addEventListener('click', (e) => { if (e.target === $('infoModal')) closeInfo(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalOpen) closeInfo(); });
+
+if (G.bestMs > 0) {
+  $('titleBest').innerHTML = '최고 기록 <b>' + (G.bestMs / 1000).toFixed(2) + '초</b>';
+  $('noteBest').textContent = (G.bestMs / 1000).toFixed(2) + '초';
+}
+refreshSoundBtn();
+
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('11px "Galmuri11 Local"').catch(() => {});
+  document.fonts.load('700 22px "Galmuri11 Local"').catch(() => {});
+  document.fonts.load('16px "Galmuri11 Local"').catch(() => {});
+}
+
+// small debug handle for visual QA (not used by gameplay)
+window.__pxe = {
+  G: G, P: P, HOUSES: HOUSES, startGame: startGame,
+  get target() { return target(); }
+};
+
+PXS.loop(update, render);
+})();
+</script>
+</body>
+</html>
